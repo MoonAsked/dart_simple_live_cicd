@@ -135,6 +135,7 @@ show_results() {
 
 # 主函数
 main() {
+    source ~/.zshrc
     echo -e "${GREEN}🚀 CI/CD自动部署脚本${NC}"
     echo -e "${BLUE}将为您的项目配置完整的CI/CD流程${NC}"
     echo ""
