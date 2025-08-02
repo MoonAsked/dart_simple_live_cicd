@@ -1,0 +1,27 @@
+image: cirrusci/flutter:3.24.5
+
+stages:
+  - build
+
+variables:
+  ANDROID_SDK_ROOT: "/opt/android-sdk-linux"
+
+before_script:
+  - apt-get update -qq && apt-get install -y -qq git curl unzip
+  - export PATH="$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin"
+  - export PATH="$PATH:$ANDROID_SDK_ROOT/platform-tools"
+
+build_apk:
+  stage: build
+  script:
+    - cd simple_live_app
+    - flutter pub get
+    - flutter build apk --debug
+    - flutter build apk --release
+  artifacts:
+    paths:
+      - simple_live_app/build/app/outputs/flutter-apk/
+    expire_in: 1 week
+  only:
+    - main
+    - master

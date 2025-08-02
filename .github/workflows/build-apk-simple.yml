@@ -1,0 +1,59 @@
+name: Build APK (Simple)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Setup Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '17'
+        
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.24.5'
+        channel: 'stable'
+        
+    - name: Get dependencies
+      working-directory: ./simple_live_app
+      run: flutter pub get
+      
+    - name: Remove signing config (build unsigned APK)
+      working-directory: ./simple_live_app
+      run: |
+        # 备份原始文件
+        cp android/app/build.gradle android/app/build.gradle.backup
+        # 移除签名配置
+        sed -i '/signingConfigs {/,/}/d' android/app/build.gradle
+        sed -i 's/signingConfig signingConfigs.release//g' android/app/build.gradle
+        
+    - name: Build Debug APK
+      working-directory: ./simple_live_app
+      run: flutter build apk --debug
+      
+    - name: Upload Debug APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-debug-unsigned
+        path: simple_live_app/build/app/outputs/flutter-apk/app-debug.apk
+        
+    - name: Build Release APK (unsigned)
+      working-directory: ./simple_live_app
+      run: flutter build apk --release
+      
+    - name: Upload Release APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: app-release-unsigned
+        path: simple_live_app/build/app/outputs/flutter-apk/app-release.apk

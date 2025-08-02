@@ -1,0 +1,83 @@
+name: Build APK (Optimized)
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+    branches: [ main, master, dev ]
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '17'
+        cache: 'gradle'
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.22.x'
+        channel: 'stable'
+        cache: true
+
+    - name: Get dependencies
+      working-directory: ./simple_live_app
+      run: flutter pub get
+
+    - name: Download Android keystore
+      id: android_keystore
+      uses: timheuer/base64-to-file@v1.2
+      with:
+        fileName: keystore.jks
+        encodedString: ${{ secrets.KEYSTORE_BASE64 }}
+      continue-on-error: true
+
+    - name: Create key.properties
+      working-directory: ./simple_live_app
+      run: |
+        echo "storeFile=${{ steps.android_keystore.outputs.filePath }}" > android/key.properties
+        echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" >> android/key.properties
+        echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
+        echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
+      continue-on-error: true
+
+    - name: Build APK (Split per ABI)
+      working-directory: ./simple_live_app
+      run: flutter build apk --release --split-per-abi
+
+    - name: Upload APK to Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: android-apks
+        path: |
+          simple_live_app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          simple_live_app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          simple_live_app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+
+    - name: Build Debug APK (fallback)
+      if: failure()
+      working-directory: ./simple_live_app
+      run: flutter build apk --debug --split-per-abi
+
+    - name: Upload Debug APK (fallback)
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: android-debug-apks
+        path: |
+          simple_live_app/build/app/outputs/flutter-apk/app-armeabi-v7a-debug.apk
+          simple_live_app/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+          simple_live_app/build/app/outputs/flutter-apk/app-x86_64-debug.apk
+
+    - run: echo "🍏 Android build status is ${{ job.status }}."
